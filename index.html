@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10251f">
+<title>Namaz Vakti</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:dark;--bg:#0b1714;--panel:#142722;--line:#28443b;--muted:#a8beb4;--gold:#d9bd78;--green:#a7d7b5}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#10251f,#09120f 70%);color:#f4f7f4;font:16px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;padding:22px 16px 36px}
+main{max-width:520px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;margin:8px 0 22px}.brand{font-size:13px;letter-spacing:2px;color:var(--gold);font-weight:700}.pill{font-size:12px;color:var(--green);border:1px solid var(--line);border-radius:99px;padding:7px 10px}
+.hero{background:linear-gradient(135deg,#1a382e,#13251f);border:1px solid #315447;border-radius:25px;padding:24px 22px;margin-bottom:15px;box-shadow:0 18px 50px #0004}
+.small{color:var(--muted);font-size:13px}.next{font-size:12px;letter-spacing:1.5px;color:var(--gold);margin-top:6px}.nextname{font-size:30px;font-weight:750;margin:5px 0}.count{font-size:28px;font-variant-numeric:tabular-nums;color:var(--green);font-weight:700}
+.card{background:#12231e;border:1px solid var(--line);border-radius:22px;padding:17px 18px;margin:14px 0}
+.cardhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}.cardhead b{font-size:16px}.row{display:flex;justify-content:space-between;align-items:center;padding:12px 2px;border-bottom:1px solid #263c34}.row:last-child{border:0}.row.active{color:var(--gold);font-weight:750}.time{font-variant-numeric:tabular-nums;font-size:18px}
+button{width:100%;border:0;border-radius:15px;padding:15px 16px;background:var(--gold);color:#172019;font-size:15px;font-weight:750;margin:7px 0;cursor:pointer}
+button.secondary{background:#203b31;color:#eff8f1;border:1px solid #38594b}
+.note{font-size:12px;line-height:1.55;color:var(--muted);margin:12px 2px}.status{font-size:13px;color:var(--green);min-height:20px;margin:10px 2px}.foot{text-align:center;color:#7e9a8c;font-size:11px;margin-top:24px}
+</style>
+</head>
+<body>
+<main>
+ <div class="top"><div class="brand">NAMAZ VAKTİ</div><div class="pill" id="location">Konum bekleniyor</div></div>
+ <section class="hero">
+  <div class="small" id="date">Bugünün vakitleri</div>
+  <div class="next">SIRADAKİ NAMAZ</div>
+  <div class="nextname" id="nextName">Konum gerekli</div>
+  <div class="count" id="countdown">--:--:--</div>
+  <div class="small" id="nextHint">Vakitleri görmek için konumunu paylaş.</div>
+ </section>
+ <section class="card">
+  <div class="cardhead"><b>Bugünün namaz vakitleri</b><span class="small" id="source">Diyanet yöntemi (13)</span></div>
+  <div id="times"><div class="small">Konum alındığında vakitler burada görünecek.</div></div>
+ </section>
+ <button id="locate">Konumumu kullan ve vakitleri getir</button>
+ <button class="secondary" id="notify">Bildirim izni ver / test bildirimi gönder</button>
+ <div class="status" id="status" role="status"></div>
+ <div class="note">Vakitler konum koordinatlarına göre hesaplanır. Bu ilk prototip AlAdhan servisinin 13 numaralı Türkiye/Diyanet hesaplama yöntemini kullanır; Diyanet'in resmî API'sinden doğrudan veri çekmez. Bildirim testi için tarayıcı bildirim izni gerekir.</div>
+ <div class="note">Not: Bu dosya prototiptir. Telefon kilitliyken düzenli ve dakik bildirim garantisi vermez. Güvenilir arka plan alarmları için Android uygulaması gerekir. Saat bildirimleri için Huawei Health'te bu uygulamanın/tarayıcının bildirimlerine izin verilmelidir.</div>
+ <div class="foot">Namaz Vakti • Watch Fit 2 yardımcı prototipi</div>
+</main>
+<script>
+const prayerOrder=[["İmsak","Fajr"],["Güneş","Sunrise"],["Öğle","Dhuhr"],["İkindi","Asr"],["Akşam","Maghrib"],["Yatsı","Isha"]];
+let prayerTimes=null, timer=null, coords=null;
+const $=id=>document.getElementById(id);
+function todayStamp(){return Math.floor(Date.now()/1000)}
+function cleanTime(v){return String(v||"").split(" ")[0].slice(0,5)}
+function localDateLabel(){return new Intl.DateTimeFormat("tr-TR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date())}
+function parseToday(hhmm){const [h,m]=hhmm.split(":").map(Number);const d=new Date();d.setHours(h,m,0,0);return d}
+function render(data){
+ prayerTimes=data.timings;
+ $("date").textContent=localDateLabel();
+ $("times").innerHTML="";
+ const now=new Date(); let next=null;
+ prayerOrder.forEach(([label,key])=>{
+  const t=cleanTime(prayerTimes[key]);
+  const row=document.createElement("div");row.className="row";row.dataset.key=key;
+  row.innerHTML=`<span>${label}</span><span class="time">${t}</span>`;
+  $("times").appendChild(row);
+  const dt=parseToday(t);
+  if(!next && dt>now) next={label,time:dt,key};
+ });
+ if(!next){$("nextName").textContent="Yarın İmsak";$("nextHint").textContent="Bugünün namaz vakitleri tamamlandı.";$("countdown").textContent="00:00:00";}
+ else{$("nextName").textContent=next.label;$("nextHint").textContent="Bir sonraki namaza kalan süre";document.querySelector(`[data-key="${next.key}"]`)?.classList.add("active");}
+ updateCountdown();
+ if(timer)clearInterval(timer);timer=setInterval(updateCountdown,1000);
+}
+function updateCountdown(){
+ if(!prayerTimes)return;
+ const now=new Date();let next=null;
+ for(const [label,key] of prayerOrder){const dt=parseToday(cleanTime(prayerTimes[key]));if(dt>now){next={label,time:dt,key};break;}}
+ if(!next){$("nextName").textContent="Yarın İmsak";$("countdown").textContent="00:00:00";return;}
+ const sec=Math.max(0,Math.floor((next.time-now)/1000));
+ const hh=String(Math.floor(sec/3600)).padStart(2,"0"),mm=String(Math.floor(sec%3600/60)).padStart(2,"0"),ss=String(sec%60).padStart(2,"0");
+ $("nextName").textContent=next.label;$("countdown").textContent=`${hh}:${mm}:${ss}`;
+}
+async function fetchTimes(lat,lon){
+ $("status").textContent="Namaz vakitleri alınıyor…";
+ const stamp=todayStamp();
+ const url=`https://api.aladhan.com/v1/timings/${stamp}?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&method=13`;
+ const r=await fetch(url);if(!r.ok)throw new Error("Vakit servisine ulaşılamadı.");
+ const j=await r.json();if(j.code!==200)throw new Error("Vakit verisi alınamadı.");
+ render(j.data);
+ $("location").textContent=`${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+ $("status").textContent="Vakitler yüklendi.";
+}
+$("locate").addEventListener("click",()=>{
+ if(!navigator.geolocation){$("status").textContent="Bu tarayıcı konum özelliğini desteklemiyor.";return;}
+ $("status").textContent="Konum izni bekleniyor…";
+ navigator.geolocation.getCurrentPosition(async p=>{
+  coords={lat:p.coords.latitude,lon:p.coords.longitude};
+  try{await fetchTimes(coords.lat,coords.lon)}catch(e){$("status").textContent=e.message}
+ },e=>{$("status").textContent=e.code===1?"Konum izni verilmedi. Tarayıcı ayarlarından izin ver.":"Konum alınamadı. GPS'i açıp tekrar dene."},{enableHighAccuracy:true,timeout:20000,maximumAge:300000});
+});
+$("notify").addEventListener("click",async()=>{
+ if(!("Notification" in window)){$("status").textContent="Bu tarayıcı bildirimleri desteklemiyor.";return;}
+ let permission=Notification.permission;
+ if(permission==="default")permission=await Notification.requestPermission();
+ if(permission==="granted"){new Notification("Namaz Vakti",{body:"Bildirim testi başarılı. Saatine aktarım için Huawei Health bildirim iznini aç."});$("status").textContent="Test bildirimi gönderildi."}
+ else $("status").textContent="Bildirim izni verilmedi.";
+});
+$("date").textContent=localDateLabel();
+if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "Namaz Vakti",
+  "short_name": "Namaz Vakti",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1714",
+  "theme_color": "#10251f",
+  "description": "Konuma göre namaz vakitleri"
+}
