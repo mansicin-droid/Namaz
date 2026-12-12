@@ -42,7 +42,7 @@ button.secondary{background:#203b31;color:#eff8f1;border:1px solid #38594b}
 </main>
 <script>
 const prayerOrder=[["İmsak","Fajr"],["Güneş","Sunrise"],["Öğle","Dhuhr"],["İkindi","Asr"],["Akşam","Maghrib"],["Yatsı","Isha"]];
-let prayerTimes=null, timer=null, coords=null;
+let prayerTimes=null, timer=null, coords=null, swReg=null;
 const $=id=>document.getElementById(id);
 function todayStamp(){return Math.floor(Date.now()/1000)}
 function cleanTime(v){return String(v||"").split(" ")[0].slice(0,5)}
@@ -94,14 +94,19 @@ $("locate").addEventListener("click",()=>{
  },e=>{$("status").textContent=e.code===1?"Konum izni verilmedi. Tarayıcı ayarlarından izin ver.":"Konum alınamadı. GPS'i açıp tekrar dene."},{enableHighAccuracy:true,timeout:20000,maximumAge:300000});
 });
 $("notify").addEventListener("click",async()=>{
- if(!("Notification" in window)){$("status").textContent="Bu tarayıcı bildirimleri desteklemiyor.";return;}
- let permission=Notification.permission;
- if(permission==="default")permission=await Notification.requestPermission();
- if(permission==="granted"){new Notification("Namaz Vakti",{body:"Bildirim testi başarılı. Saatine aktarım için Huawei Health bildirim iznini aç."});$("status").textContent="Test bildirimi gönderildi."}
- else $("status").textContent="Bildirim izni verilmedi.";
+ try{
+  if(!window.isSecureContext || !("Notification" in window)){$("status").textContent="Bildirim API'si bu sayfada kullanılamıyor. HTTPS ve güncel Chrome gerekli.";return;}
+  let permission=Notification.permission;
+  $("status").textContent="Mevcut bildirim izni: "+permission;
+  if(permission==="default")permission=await Notification.requestPermission();
+  if(permission!=="granted"){$("status").textContent=permission==="denied"?"Bildirimler daha önce engellenmiş. Chrome site ayarlarından İzin ver yap.":"Chrome izin penceresi göstermedi. Adres çubuğundaki site ayarlarından Bildirimler'i kontrol et.";return;}
+  if(!swReg)swReg=await navigator.serviceWorker.ready;
+  await swReg.showNotification("Namaz Vakti",{body:"Bildirim testi başarılı. Saatine aktarım için Huawei Health'te Chrome bildirimlerine izin ver.",tag:"namaz-vakti-test"});
+  $("status").textContent="Test bildirimi gönderildi.";
+ }catch(e){$("status").textContent="Bildirim hatası: "+e.message;}
 });
 $("date").textContent=localDateLabel();
-if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
+if("serviceWorker" in navigator && location.protocol==="https:"){navigator.serviceWorker.register("./sw.js").then(reg=>{swReg=reg;}).catch(e=>{$("status").textContent="Bildirim altyapısı kurulamadı: "+e.message;});}
 </script>
 </body>
 </html>
